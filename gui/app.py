@@ -1,10 +1,14 @@
 
 import customtkinter as ctk
+import threading
+import queue
 import requests
-
+from typing_extensions import ItemsView
 from api.market_api import MarketAPI
 from core.config import ITEM_CATEGORIES
 from core.price_analyzer import PriceAnalyzer
+from matplotlib.figure import Figure
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 
 ctk.set_appearance_mode("dark")
@@ -12,6 +16,7 @@ ctk.set_default_color_theme("dark-blue")
 
 
 class PriceCheckerApp(ctk.CTk):
+
 
     def __init__(self):
 
@@ -25,6 +30,10 @@ class PriceCheckerApp(ctk.CTk):
 
         self.api = MarketAPI()
         self.items = []
+
+        self.loading = False
+        self.result_queue = queue.Queue()
+        self.selected_item = None
 
         self.categories = {
             category[0]: category[1]
@@ -46,7 +55,7 @@ class PriceCheckerApp(ctk.CTk):
         self.create_status_bar()
 
         self.after(100, self.load_market_data)
-
+        self.after(100, self.process_queue)
 
     def create_header(self):
 
@@ -98,7 +107,7 @@ class PriceCheckerApp(ctk.CTk):
 
         controls.grid_columnconfigure(1, weight=1)
 
-        category_menu = ctk.CTkOptionMenu(
+        self.category_menu = ctk.CTkOptionMenu(
             controls,
             values=list(self.categories.keys()),
             variable=self.category_var,
@@ -107,7 +116,7 @@ class PriceCheckerApp(ctk.CTk):
             button_color="#927442"
         )
 
-        category_menu.grid(
+        self.category_menu.grid(
             row=0,
             column=0,
             padx=10,
@@ -134,7 +143,7 @@ class PriceCheckerApp(ctk.CTk):
             self.filter_items
         )
 
-        refresh_button = ctk.CTkButton(
+        self.refresh_button = ctk.CTkButton(
             controls,
             text="Refresh",
             width=100,
@@ -145,7 +154,7 @@ class PriceCheckerApp(ctk.CTk):
             )
         )
 
-        refresh_button.grid(
+        self.refresh_button.grid(
             row=0,
             column=2,
             padx=10,
@@ -185,7 +194,7 @@ class PriceCheckerApp(ctk.CTk):
             padx=(0, 10)
         )
 
-        self.details_frame = ctk.CTkFrame(
+        self.details_frame = ctk.CTkScrollableFrame(
             content,
             fg_color="#1B1B1B"
         )
@@ -224,6 +233,141 @@ class PriceCheckerApp(ctk.CTk):
         )
 
 
+        self.chart_frame = ctk.CTkFrame(
+            self.details_frame,
+            fg_color="#1B1B1B"
+        )
+
+        self.chart_frame.pack(
+            fill="both",
+            expand=True,
+            padx=15,
+            pady=15
+        )
+
+        self.figure = Figure(
+            figsize=(6, 3),
+            dpi=100,
+            facecolor="#1B1B1B"
+        )
+
+        self.ax = self.figure.add_subplot(111)
+
+        self.canvas = FigureCanvasTkAgg(
+            self.figure,
+            master=self.chart_frame
+        )
+
+        self.canvas.get_tk_widget().pack(
+            fill="both",
+            expand=True
+        )
+
+        self.draw_chart([])
+
+
+
+
+    def draw_chart(self, prices, currency=""):
+
+        self.ax.clear()
+
+        self.ax.set_facecolor("#1B1B1B")
+
+        self.ax.tick_params(
+            colors="#AAAAAA",
+            labelsize=9
+        )
+
+        for spine in self.ax.spines.values():
+
+            spine.set_color("#444444")
+
+        if not prices:
+
+            self.ax.text(
+                0.5,
+                0.5,
+                "No historical price data",
+                transform=self.ax.transAxes,
+                ha="center",
+                va="center",
+                color="#AAAAAA"
+            )
+
+            self.ax.set_xticks([])
+            self.ax.set_yticks([])
+
+            self.canvas.draw_idle()
+
+            return
+
+        samples = list(
+            range(1, len(prices) + 1)
+        )
+
+        average = sum(prices) / len(prices)
+
+        self.ax.plot(
+            samples,
+            prices,
+            color="#C5A66A",
+            linewidth=2,
+            marker="o",
+            markersize=4,
+            label="Estimated Price"
+        )
+
+        self.ax.fill_between(
+            samples,
+            prices,
+            min(prices),
+            color="#C5A66A",
+            alpha=0.12
+        )
+
+        self.ax.axhline(
+            average,
+            color="#888888",
+            linestyle="--",
+            linewidth=1,
+            label="Average Price"
+        )
+
+        self.ax.set_title(
+            "Historical Market Price",
+            color="#C5A66A",
+            fontsize=12
+        )
+
+        self.ax.set_xlabel(
+            "Historical Sample",
+            color="#AAAAAA"
+        )
+
+        self.ax.set_ylabel(
+            f"Price ({currency})",
+            color="#AAAAAA"
+        )
+
+        self.ax.grid(
+            alpha=0.15,
+            linestyle="--"
+        )
+
+        self.ax.legend(
+            facecolor="#252525",
+            edgecolor="#444444",
+            labelcolor="#DDDDDD",
+            fontsize=8
+        )
+
+        self.figure.tight_layout()
+
+        self.canvas.draw_idle()
+
+
+
     def create_status_bar(self):
 
         self.status_label = ctk.CTkLabel(
@@ -244,6 +388,11 @@ class PriceCheckerApp(ctk.CTk):
 
     def load_market_data(self, force_refresh=False):
 
+        if self.loading:
+            return
+
+        self.loading = True
+
         category = self.categories[
             self.category_var.get()
         ]
@@ -252,46 +401,34 @@ class PriceCheckerApp(ctk.CTk):
             text="Retrieving market data..."
         )
 
-        self.update_idletasks()
+        self.refresh_button.configure(
+            state="disabled",
+            text="Loading..."
+        )
 
-        try:
+        self.category_menu.configure(
+            state="disabled"
+        )
 
-            data = self.api.get_market_data(
-                category,
-                force_refresh=force_refresh
-            )
+        worker = threading.Thread(
+            target=self.fetch_market_data,
+            args=(category, force_refresh),
+            daemon=True
+        )
 
-            self.items = self.api.parse_market_data(
-                data
-            )
+        worker.start()
 
-            self.filter_items()
 
-            self.status_label.configure(
-                text=(
-                    f"Loaded {len(self.items)} items | "
-                    f"Data source: {self.api.data_source}"
-                )
-            )
-
-        except (requests.RequestException, ValueError) as error:
-
-            self.items = []
-            self.filter_items()
-
-            self.status_label.configure(
-                text=f"Unable to load market data: {error}"
-            )
 
     def change_category(self, choice):
 
+        self.items = []
+
         self.search_var.set("")
 
-        self.details_title.configure(
-            text="Select an item"
-        )
+        self.filter_items()
 
-        self.details_text.configure(text="")
+        self.clear_item_details()
 
         self.load_market_data()
 
@@ -344,6 +481,8 @@ class PriceCheckerApp(ctk.CTk):
 
 
     def show_item_details(self, item):
+
+        self.selected_item = item
 
         analyzer = PriceAnalyzer(item)
 
@@ -407,3 +546,116 @@ class PriceCheckerApp(ctk.CTk):
         )
 
         self.details_text.configure(text=details)
+
+        self.draw_chart(
+            analysis["historical_prices"],
+            currency
+        )
+
+    def clear_item_details(self):
+
+        self.selected_item = None
+
+        self.details_title.configure(
+            text="Select an item"
+        )
+
+        self.details_text.configure(
+            text=""
+        )
+
+        self.draw_chart([])
+
+
+
+    def fetch_market_data(self, category, force_refresh):
+
+        try:
+
+            data = self.api.get_market_data(
+                category,
+                force_refresh=force_refresh
+            )
+
+            items = self.api.parse_market_data(data)
+
+            self.result_queue.put({
+                "success": True,
+                "items": items,
+                "source": self.api.data_source
+            })
+
+        except Exception as error:
+
+            self.result_queue.put({
+                "success": False,
+                "error": str(error)
+            })
+
+
+
+    def process_queue(self):
+
+        try:
+            result = self.result_queue.get_nowait()
+
+            self.loading = False
+
+            self.refresh_button.configure(
+                state="normal",
+                text="Refresh"
+            )
+
+            self.category_menu.configure(
+                state="normal"
+            )
+
+            if not result["success"]:
+
+                self.items = []
+                self.filter_items()
+                self.clear_item_details()
+
+                self.status_label.configure(
+                    text=f"Error: {result['error']}"
+                )
+
+                return
+
+            selected_name = (
+                self.selected_item["name"]
+                if self.selected_item
+                else None
+            )
+
+            self.items = result["items"]
+
+            self.filter_items()
+
+            self.status_label.configure(
+                text=(
+                    f"Loaded {len(self.items)} items | "
+                    f"Data source: {result['source']}"
+                )
+            )
+
+            if selected_name:
+
+                updated_item = next(
+                    (
+                        item for item in self.items
+                        if item["name"] == selected_name
+                    ),
+                    None
+                )
+
+                if updated_item:
+                    self.show_item_details(updated_item)
+                else:
+                    self.clear_item_details()
+
+        except queue.Empty:
+            pass
+
+        finally:
+            self.after(100, self.process_queue)
