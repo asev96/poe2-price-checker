@@ -3,7 +3,7 @@
 
 A Python desktop application that retrieves, analyzes, and visualizes Path of Exile 2 market data using the poe.ninja API. The application provides item valuations, currency conversion, market statistics, and historical price charts through a graphical user interface.
 
-![Demo of Price Checker]("C:\Users\asev9\Downloads\price_checker.gif")
+![Demo of Price Checker](price_checker.gif)
 
 ## Features
 
