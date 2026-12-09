@@ -93,8 +93,11 @@ Background threads handle network requests, while a thread-safe queue transfers 
 
 Market data is provided by [poe.ninja](https://poe.ninja/poe2). Historical prices are reconstructed estimates and may differ from actual in-game transactions.
 
+
 ## Motivation
-I wanted to learn how to integrate third party APIs into my own application and use it in game for my own personal use. 
+
+As a computer programming graduate and Path of Exile 2 player, I wanted to combine my interest in gaming with practical software development. This project provides a way to simplify item valuation and market analysis while strengthening my skills in Python, API integration, multithreading, data visualization, and application architecture.
+
 
 ## Author
 
