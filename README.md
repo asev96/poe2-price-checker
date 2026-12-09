@@ -93,6 +93,9 @@ Background threads handle network requests, while a thread-safe queue transfers 
 
 Market data is provided by [poe.ninja](https://poe.ninja/poe2). Historical prices are reconstructed estimates and may differ from actual in-game transactions.
 
+## Motivation
+I wanted to learn how to integrate third party APIs into my own application and use it in game for my own personal use. 
+
 ## Author
 
 Anthony Severino
