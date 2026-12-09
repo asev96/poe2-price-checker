@@ -1,72 +1,105 @@
-# poe2-price-checker
-This is a tool that checks the prices for in game items in Path of Exile 2
-# Path of Exile 2 Market Price Checker
 
-## Overview
+# Path of Exile 2 Price Checker
 
-The Path of Exile 2 Market Price Checker is a Python desktop application designed to help players determine the estimated market value of items in Path of Exile 2.
+A Python desktop application that retrieves, analyzes, and visualizes Path of Exile 2 market data using the poe.ninja API. The application provides item valuations, currency conversion, market statistics, and historical price charts through a graphical user interface.
 
-The application aims to retrieve market data, analyze item prices, identify pricing outliers, and display estimated item values through a graphical user interface.
+## Features
 
-## Planned Features
-
-- Item market search
-- Estimated item valuations
-- Average and median price calculations
-- Statistical outlier detection
-- Currency conversion
-- League selection
-- Historical price tracking
-- Item watchlist
-- Clipboard item parsing
+- Market data retrieval through the poe.ninja API
+- Dynamic item searching and category filtering
+- Currency conversion engine
+- Historical price charts using Matplotlib
+- Price trend, volatility, and stability analysis
+- Average, median, highest, and lowest price calculations
+- Local JSON caching with automatic expiration
+- Expired cache fallback during API failures
+- Multithreaded API requests for a responsive interface
+- Desktop GUI and command-line interface
+- Automated unit testing with Pytest
 
 ## Technologies
 
 - Python
 - CustomTkinter
-- Requests
-- SQLite
 - Matplotlib
+- Requests
+- REST APIs and JSON
+- Threading and Queue
 - Pytest
+- uv
+- Git and GitHub
+
+## Project Structure
+
+```text
+poe2-price-checker/
+├── api/
+│   └── market_api.py
+├── core/
+│   ├── cache_manager.py
+│   ├── config.py
+│   ├── currency_converter.py
+│   └── price_analyzer.py
+├── gui/
+│   └── app.py
+├── tests/
+├── main.py
+├── run_gui.py
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
 
 ## Installation
 
-Clone the repository:
+Requires Python 3.14, uv, and Tkinter support.
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/poe2-market-checker.git
-cd poe2-market-checker
+git clone https://github.com/asev96/poe2-price-checker.git
+cd poe2-price-checker
+uv sync
 ```
 
-Create a virtual environment:
+## Usage
+
+Launch the desktop application:
 
 ```bash
-python -m venv .venv
+uv run run_gui.py
 ```
 
-Activate the virtual environment on Windows:
+Launch the command-line interface:
 
 ```bash
-.venv\Scripts\activate
+uv run main.py
 ```
 
-Install the required dependencies:
+Run automated tests:
 
 ```bash
-pip install -r requirements.txt
+uv run pytest -v
 ```
 
-Run the application:
+## Architecture
 
-```bash
-python main.py
-```
+The application uses a modular architecture that separates API communication, business logic, caching, and graphical presentation.
 
-## Project Purpose
-
-This project was created to develop practical experience with Python programming, API integration, database management, statistical data analysis, graphical user interface development, and version control using Git and GitHub.
+Background threads handle network requests, while a thread-safe queue transfers results to the main application thread. Local caching reduces unnecessary API requests and provides fallback data when the API is unavailable.
 
 
-## Development Status
+## Data Source
 
-Currently in development.
+Market data is provided by [poe.ninja](https://poe.ninja/poe2). Historical prices are reconstructed estimates and may differ from actual in-game transactions.
+
+## Author
+
+Anthony Severino
+
+Syracuse University | Computer Programming
+
+[GitHub](https://github.com/asev96)
+
+## Disclaimer
+
+This is an independent software development project and is not affiliated with Grinding Gear Games or poe.ninja.
+
